@@ -1,13 +1,11 @@
 /**
  * ============================================================================
- * FINOS PRIBADI — GOOGLE APPS SCRIPT BACKEND (DATABASE: GOOGLE SHEETS)
- * Terhubung ke: Data Base Report Daily
- * Spreadsheet ID: 1eO21wgE6tVb2tz7oScfSp_7IdxKjlBmNEHtg9rTa5sU
+ * FINOS — GOOGLE APPS SCRIPT BACKEND (DATABASE: GOOGLE SHEETS MILIK PENGGUNA)
+ * Arsitektur Multi-User / Bring-Your-Own-Sheet (100% Privasi di Google Drive Sendiri)
  * ============================================================================
  *
  * CARA PASANG (HANYA 1 MENIT):
- * 1. Buka Google Sheets "Data Base Report Daily":
- *    https://docs.google.com/spreadsheets/d/1eO21wgE6tVb2tz7oScfSp_7IdxKjlBmNEHtg9rTa5sU/edit
+ * 1. Buat atau buka Google Sheets kosong milikmu (bisa ketik https://sheets.new).
  * 2. Klik menu Extensions (Ekstensi) -> Apps Script.
  * 3. Hapus semua kode bawaan, lalu tempel (Paste) seluruh kode ini dan tekan Ctrl+S.
  * 4. Klik tombol "Deploy" (kanan atas) -> "New deployment" (Deployment baru).
@@ -15,12 +13,14 @@
  *    - Execute as (Jalankan sebagai): Me (Saya)
  *    - Who has access (Siapa yang memiliki akses): Anyone (Siapa saja)
  * 6. Klik "Deploy", berikan izin akses Google Sheets, lalu salin "Web app URL"
- *    (berakhiran /exec) dan tempelkan ke menu "Koneksi & PWA" di aplikasi FinOS!
+ *    (berakhiran /exec) dan tempelkan ke menu "Sheets & PWA" di aplikasi FinOS!
  */
 
-const SPREADSHEET_ID = '1eO21wgE6tVb2tz7oScfSp_7IdxKjlBmNEHtg9rTa5sU';
+// Biarkan kosong ('') agar otomatis memakai Google Sheets tempat Apps Script ini dipasang.
+// Hanya isi ID manual jika kamu menjalankan Apps Script secara terpisah (standalone).
+const SPREADSHEET_ID = '';
 
-// Opsional: Isi PIN rahasia (misal: '123456') jika ingin mengunci akses API.
+// Opsional: Isi PIN rahasia (misal: '123456') jika ingin mengunci akses API Web App.
 // Pastikan PIN yang sama diisi pada pengaturan aplikasi FinOS.
 const ACCESS_PIN = '';
 
@@ -41,10 +41,14 @@ const SHEETS_SCHEMA = {
 };
 
 function getSpreadsheet_() {
-  if (SPREADSHEET_ID) {
-    return SpreadsheetApp.openById(SPREADSHEET_ID);
+  if (SPREADSHEET_ID && SPREADSHEET_ID.trim()) {
+    return SpreadsheetApp.openById(SPREADSHEET_ID.trim());
   }
-  return SpreadsheetApp.getActiveSpreadsheet();
+  const active = SpreadsheetApp.getActiveSpreadsheet();
+  if (!active) {
+    throw new Error('Buka Apps Script langsung dari Google Sheets (Extensions -> Apps Script) atau isi SPREADSHEET_ID.');
+  }
+  return active;
 }
 
 function ensureSheet_(ss, name) {
@@ -57,6 +61,26 @@ function ensureSheet_(ss, name) {
   } else if (sheet.getLastRow() === 0) {
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
     sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function ensureSummarySheet_(ss) {
+  let sheet = ss.getSheetByName('Ringkasan_Bulanan');
+  if (!sheet) {
+    sheet = ss.insertSheet('Ringkasan_Bulanan');
+    const headers = [
+      'Bulan', 'Total Pemasukan', 'Pengeluaran Hidup',
+      'Pembayaran Cicilan', 'Alokasi Masa Depan', 'Sisa Cashflow Bersih'
+    ];
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.setFrozenRows(1);
+    sheet.getRange('A2').setFormula('=IFERROR(SORT(UNIQUE(FILTER(Transaksi!C2:C; Transaksi!C2:C<>"")); 1; FALSE); "")');
+    sheet.getRange('B2').setFormula('=ARRAYFORMULA(IF(A2:A=""; ""; SUMIFS(Transaksi!G2:G; Transaksi!C2:C; A2:A; Transaksi!D2:D; "income")))');
+    sheet.getRange('C2').setFormula('=ARRAYFORMULA(IF(A2:A=""; ""; SUMIFS(Transaksi!G2:G; Transaksi!C2:C; A2:A; Transaksi!D2:D; "expense")))');
+    sheet.getRange('D2').setFormula('=ARRAYFORMULA(IF(A2:A=""; ""; SUMIFS(Transaksi!G2:G; Transaksi!C2:C; A2:A; Transaksi!D2:D; "installment")))');
+    sheet.getRange('E2').setFormula('=ARRAYFORMULA(IF(A2:A=""; ""; SUMIFS(Transaksi!G2:G; Transaksi!C2:C; A2:A; Transaksi!D2:D; "emergency") + SUMIFS(Transaksi!G2:G; Transaksi!C2:C; A2:A; Transaksi!D2:D; "investment") + SUMIFS(Transaksi!G2:G; Transaksi!C2:C; A2:A; Transaksi!D2:D; "saving")))');
+    sheet.getRange('F2').setFormula('=ARRAYFORMULA(IF(A2:A=""; ""; B2:B - C2:C - D2:D - E2:E))');
   }
   return sheet;
 }
@@ -84,6 +108,7 @@ function readAllState_(ss) {
   const txSheet = ensureSheet_(ss, 'Transaksi');
   const instSheet = ensureSheet_(ss, 'Cicilan');
   const goalSheet = ensureSheet_(ss, 'PosDana');
+  ensureSummarySheet_(ss);
 
   const txVals = txSheet.getLastRow() > 1
     ? txSheet.getRange(2, 1, txSheet.getLastRow() - 1, 10).getValues()
@@ -202,6 +227,7 @@ function doPost(e) {
       const txSheet = ensureSheet_(ss, 'Transaksi');
       const instSheet = ensureSheet_(ss, 'Cicilan');
       const goalSheet = ensureSheet_(ss, 'PosDana');
+      ensureSummarySheet_(ss);
 
       const txRows = (body.transactions || []).map(t => [
         String(t.id),
@@ -255,6 +281,8 @@ function doPost(e) {
       SpreadsheetApp.flush();
       return jsonResponse_({
         ok: true,
+        spreadsheetId: ss.getId(),
+        spreadsheetTitle: ss.getName(),
         syncedAt: new Date().toISOString(),
         counts: {
           transactions: txRows.length,

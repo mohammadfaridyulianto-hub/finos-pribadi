@@ -1,7 +1,7 @@
 {
-  "name": "FinOS Pribadi — Keuangan & Cicilan",
+  "name": "FinOS — Smart Financial Cockpit & Cicilan",
   "short_name": "FinOS",
-  "description": "Aplikasi pencatat keuangan bulanan pribadi, dana ketenangan, tabungan, investasi, dan manajemen cicilan terhubung ke Google Sheets.",
+  "description": "Aplikasi Web & PWA Smart Financial Cockpit: pencatat keuangan bulanan, dana ketenangan, tabungan, investasi, dan manajemen cicilan terhubung ke Google Sheets milikmu sendiri.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

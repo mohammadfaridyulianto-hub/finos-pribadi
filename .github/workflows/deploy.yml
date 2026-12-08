@@ -1,4 +1,4 @@
-name: Deploy FinOS Pribadi to GitHub Pages
+name: Deploy FinOS to GitHub Pages
 
 on:
   push:

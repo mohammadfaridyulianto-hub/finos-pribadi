@@ -1,12 +1,14 @@
 /* ==========================================================================
-   FINOS PRIBADI — CORE ENGINE (WEB APP & PWA + GOOGLE SHEETS SYNC)
-   Spreadsheet Target: Data Base Report Daily (1eO21wgE6tVb2tz7oScfSp_7IdxKjlBmNEHtg9rTa5sU)
+   FINOS — CORE ENGINE (WEB APP & PWA + MULTI-USER GOOGLE SHEETS SYNC)
+   Arsitektur Bring-Your-Own-Sheet: 100% Privasi di Google Drive Pengguna
    ========================================================================== */
 
-const SPREADSHEET_ID = '1eO21wgE6tVb2tz7oScfSp_7IdxKjlBmNEHtg9rTa5sU';
-const STORAGE_STATE_KEY = 'finos_pribadi_state_v1';
-const STORAGE_CFG_KEY = 'finos_pribadi_config_v1';
-const STORAGE_THEME_KEY = 'finos_pribadi_theme_v1';
+const STORAGE_STATE_KEY = 'finos_state_v2';
+const STORAGE_CFG_KEY = 'finos_config_v2';
+const STORAGE_THEME_KEY = 'finos_theme_v2';
+const LEGACY_STATE_KEY = 'finos_pribadi_state_v1';
+const LEGACY_CFG_KEY = 'finos_pribadi_config_v1';
+const LEGACY_THEME_KEY = 'finos_pribadi_theme_v1';
 
 const MONTH_NAMES_ID = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -67,9 +69,13 @@ const SAMPLE_STATE = {
   ]
 };
 
-// Embedded Apps Script Code.gs for 1-click copy inside UI even when static on GitHub Pages
-const EMBEDDED_GAS_CODE = `const SPREADSHEET_ID = '${SPREADSHEET_ID}';
-const ACCESS_PIN = '';
+// Multi-user Embedded Apps Script Code.gs for 1-click copy inside UI (uses active user's own Google Sheet!)
+function buildEmbeddedGasCode(pin = '') {
+  const safePin = String(pin || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  return `// FinOS — Konektor Google Sheets Pribadi (Multi-User / Bring-Your-Own-Sheet)
+// Otomatis terhubung ke Google Sheets tempat Apps Script ini dibuka (Extensions -> Apps Script)
+const SPREADSHEET_ID = '';
+const ACCESS_PIN = '${safePin}';
 
 const SHEETS_SCHEMA = {
   Transaksi: ['ID','Tanggal','Bulan','Tipe','Kategori','Dompet','Nominal','Catatan','RefID','WaktuInput'],
@@ -78,13 +84,31 @@ const SHEETS_SCHEMA = {
 };
 
 function getSpreadsheet_() {
-  return SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+  if (SPREADSHEET_ID && SPREADSHEET_ID.trim()) return SpreadsheetApp.openById(SPREADSHEET_ID.trim());
+  const active = SpreadsheetApp.getActiveSpreadsheet();
+  if (!active) throw new Error('Buka Apps Script langsung dari Google Sheets (Extensions -> Apps Script).');
+  return active;
 }
 function ensureSheet_(ss, name) {
   let sh = ss.getSheetByName(name);
   const h = SHEETS_SCHEMA[name];
   if (!sh) { sh = ss.insertSheet(name); sh.getRange(1, 1, 1, h.length).setValues([h]); sh.setFrozenRows(1); }
   else if (sh.getLastRow() === 0) { sh.getRange(1, 1, 1, h.length).setValues([h]); sh.setFrozenRows(1); }
+  return sh;
+}
+function ensureSummarySheet_(ss) {
+  let sh = ss.getSheetByName('Ringkasan_Bulanan');
+  if (!sh) {
+    sh = ss.insertSheet('Ringkasan_Bulanan');
+    const h = ['Bulan','Total Pemasukan','Pengeluaran Hidup','Pembayaran Cicilan','Alokasi Masa Depan','Sisa Cashflow Bersih'];
+    sh.getRange(1, 1, 1, h.length).setValues([h]); sh.setFrozenRows(1);
+    sh.getRange('A2').setFormula('=IFERROR(SORT(UNIQUE(FILTER(Transaksi!C2:C; Transaksi!C2:C<>"")); 1; FALSE); "")');
+    sh.getRange('B2').setFormula('=ARRAYFORMULA(IF(A2:A=""; ""; SUMIFS(Transaksi!G2:G; Transaksi!C2:C; A2:A; Transaksi!D2:D; "income")))');
+    sh.getRange('C2').setFormula('=ARRAYFORMULA(IF(A2:A=""; ""; SUMIFS(Transaksi!G2:G; Transaksi!C2:C; A2:A; Transaksi!D2:D; "expense")))');
+    sh.getRange('D2').setFormula('=ARRAYFORMULA(IF(A2:A=""; ""; SUMIFS(Transaksi!G2:G; Transaksi!C2:C; A2:A; Transaksi!D2:D; "installment")))');
+    sh.getRange('E2').setFormula('=ARRAYFORMULA(IF(A2:A=""; ""; SUMIFS(Transaksi!G2:G; Transaksi!C2:C; A2:A; Transaksi!D2:D; "emergency") + SUMIFS(Transaksi!G2:G; Transaksi!C2:C; A2:A; Transaksi!D2:D; "investment") + SUMIFS(Transaksi!G2:G; Transaksi!C2:C; A2:A; Transaksi!D2:D; "saving")))');
+    sh.getRange('F2').setFormula('=ARRAYFORMULA(IF(A2:A=""; ""; B2:B - C2:C - D2:D - E2:E))');
+  }
   return sh;
 }
 function jsonResponse_(o) {
@@ -104,6 +128,7 @@ function doGet(e) {
     const ss = getSpreadsheet_();
     if (p.action === 'ping') return jsonResponse_({ ok: true, spreadsheetId: ss.getId(), spreadsheetTitle: ss.getName() });
     const txS = ensureSheet_(ss, 'Transaksi'), inS = ensureSheet_(ss, 'Cicilan'), goS = ensureSheet_(ss, 'PosDana');
+    ensureSummarySheet_(ss);
     const txs = (txS.getLastRow() > 1 ? txS.getRange(2, 1, txS.getLastRow() - 1, 10).getValues() : [])
       .filter(r => r[0] && r[6] !== '').map(r => {
         const d = fmtDate_(r[1]);
@@ -134,6 +159,7 @@ function doPost(e) {
     const body = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : '{}');
     if (!checkAuth_(body.pin)) return jsonResponse_({ ok: false, error: 'PIN tidak sesuai' });
     const ss = getSpreadsheet_();
+    ensureSummarySheet_(ss);
     const writeTbl = (sh, cols, rows) => {
       if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, cols).clearContent();
       if (rows.length) sh.getRange(2, 1, rows.length, cols).setValues(rows);
@@ -154,10 +180,11 @@ function doPost(e) {
       Number(g.initialBalance)||0, Number(g.targetAmount)||0, String(g.priority||'Utama'), String(g.note||'')
     ]));
     SpreadsheetApp.flush();
-    return jsonResponse_({ ok: true, syncedAt: new Date().toISOString() });
+    return jsonResponse_({ ok: true, spreadsheetId: ss.getId(), spreadsheetTitle: ss.getName(), syncedAt: new Date().toISOString() });
   } catch (err) { return jsonResponse_({ ok: false, error: String(err) }); }
   finally { try { lock.releaseLock(); } catch (_) {} }
 }`;
+}
 
 /* ==========================================================================
    STATE & CONFIG MANAGEMENT
@@ -175,9 +202,22 @@ function getTodayStr() {
   return `${y}-${m}-${day}`;
 }
 
+function parseSpreadsheetIdFromUrl(url) {
+  const m = String(url || '').match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  return m ? m[1] : '';
+}
+
+function getEffectiveSheetUrl() {
+  if (config.sheetUrl && config.sheetUrl.trim()) return config.sheetUrl.trim();
+  if (config.spreadsheetId && config.spreadsheetId.trim()) {
+    return `https://docs.google.com/spreadsheets/d/${config.spreadsheetId.trim()}/edit`;
+  }
+  return '';
+}
+
 function loadLocalState() {
   try {
-    const raw = localStorage.getItem(STORAGE_STATE_KEY);
+    const raw = localStorage.getItem(STORAGE_STATE_KEY) || localStorage.getItem(LEGACY_STATE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.transactions)) {
@@ -200,10 +240,20 @@ function saveLocalState() {
 
 function loadConfig() {
   try {
-    const raw = localStorage.getItem(STORAGE_CFG_KEY);
-    if (raw) return JSON.parse(raw);
+    const raw = localStorage.getItem(STORAGE_CFG_KEY) || localStorage.getItem(LEGACY_CFG_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        gasUrl: parsed.gasUrl || '',
+        gasPin: parsed.gasPin || '',
+        sheetUrl: parsed.sheetUrl || '',
+        spreadsheetId: parsed.spreadsheetId || parseSpreadsheetIdFromUrl(parsed.sheetUrl || ''),
+        spreadsheetTitle: parsed.spreadsheetTitle || '',
+        pendingSync: Boolean(parsed.pendingSync)
+      };
+    }
   } catch (_) {}
-  return { gasUrl: '', gasPin: '', pendingSync: false };
+  return { gasUrl: '', gasPin: '', sheetUrl: '', spreadsheetId: '', spreadsheetTitle: '', pendingSync: false };
 }
 
 function saveConfig() {
@@ -363,6 +413,23 @@ async function detectLocalBridge() {
   return false;
 }
 
+function updateSheetMetaFromResponse(data) {
+  if (!data) return;
+  if (data.spreadsheetId) {
+    config.spreadsheetId = String(data.spreadsheetId);
+    if (!config.sheetUrl) {
+      config.sheetUrl = `https://docs.google.com/spreadsheets/d/${config.spreadsheetId}/edit`;
+    }
+  }
+  if (data.spreadsheetTitle) {
+    config.spreadsheetTitle = String(data.spreadsheetTitle);
+  }
+  const sheetInp = document.getElementById('sheetUrlInput');
+  if (sheetInp && config.sheetUrl && !sheetInp.value) {
+    sheetInp.value = config.sheetUrl;
+  }
+}
+
 async function pullFromSheets({ silent = false } = {}) {
   const ep = getActiveEndpoint();
   if (!ep) {
@@ -379,18 +446,34 @@ async function pullFromSheets({ silent = false } = {}) {
       throw new Error((data && data.error) || 'Gagal membaca Google Sheets');
     }
 
-    state = {
-      transactions: Array.isArray(data.transactions) ? data.transactions : [],
-      installments: Array.isArray(data.installments) ? data.installments : [],
-      goals: Array.isArray(data.goals) ? data.goals : []
-    };
+    updateSheetMetaFromResponse(data);
+    const txs = Array.isArray(data.transactions) ? data.transactions : [];
+    const insts = Array.isArray(data.installments) ? data.installments : [];
+    const gls = Array.isArray(data.goals) ? data.goals : [];
+
+    // If connecting to a brand-new blank Google Sheet, initialize clean starter Pos Dana buckets
+    if (txs.length === 0 && insts.length === 0 && gls.length === 0) {
+      state = {
+        transactions: [],
+        installments: [],
+        goals: [
+          { id: 'pos_emg_1', type: 'emergency',  name: 'Dana Ketenangan Darurat',    instrument: 'Rekening Darurat', initialBalance: 0, targetAmount: 30000000, priority: 'Utama',  note: 'Target 6x biaya hidup bulanan' },
+          { id: 'pos_inv_1', type: 'investment', name: 'Portofolio Investasi Utama', instrument: 'Reksadana / Emas', initialBalance: 0, targetAmount: 50000000, priority: 'Utama',  note: 'Pertumbuhan aset jangka panjang' },
+          { id: 'pos_sav_1', type: 'saving',     name: 'Tabungan Tujuan (Sinking)',  instrument: 'Rekening Tabungan',initialBalance: 0, targetAmount: 10000000, priority: 'Tinggi', note: 'Kebutuhan tahunan & rencana' }
+        ]
+      };
+    } else {
+      state = { transactions: txs, installments: insts, goals: gls };
+    }
+
     config.pendingSync = false;
     saveLocalState();
     saveConfig();
     ensureInitialMonth();
     renderAll();
-    setSyncStatus('live', 'Sheets Live • Data Base Report Daily');
-    if (!silent) showToast('✓ Data terbaru berhasil ditarik dari Google Sheets!');
+    const sheetLabel = config.spreadsheetTitle ? `Sheets Live • ${config.spreadsheetTitle}` : 'Sheets Live • Terhubung';
+    setSyncStatus('live', sheetLabel);
+    if (!silent) showToast(`✓ Terhubung & data ditarik dari Google Sheets${config.spreadsheetTitle ? ` "${config.spreadsheetTitle}"` : ''}!`);
     return true;
   } catch (err) {
     setSyncStatus('error', 'Gagal Sync (Tersimpan Lokal)');
@@ -430,10 +513,13 @@ async function pushToSheets({ silent = false } = {}) {
     if (!data || !data.ok) {
       throw new Error((data && data.error) || 'Gagal menulis ke Google Sheets');
     }
+    updateSheetMetaFromResponse(data);
     config.pendingSync = false;
     saveConfig();
-    setSyncStatus('live', 'Sheets Live • Tersinkron');
-    if (!silent) showToast('✓ Berhasil disinkronkan ke Data Base Report Daily!');
+    renderSheetConnectionMeta();
+    const sheetLabel = config.spreadsheetTitle ? `Sheets Live • ${config.spreadsheetTitle}` : 'Sheets Live • Tersinkron';
+    setSyncStatus('live', sheetLabel);
+    if (!silent) showToast(`✓ Berhasil disinkronkan ke Google Sheets${config.spreadsheetTitle ? ` "${config.spreadsheetTitle}"` : ''}!`);
     return true;
   } catch (err) {
     config.pendingSync = true;
@@ -1370,6 +1456,55 @@ function renderGoalsView(metrics, goalData) {
   grid.querySelectorAll('[data-del-goal]').forEach(b => b.addEventListener('click', () => deleteGoal(b.dataset.delGoal)));
 }
 
+function renderSheetConnectionMeta() {
+  const sheetUrl = getEffectiveSheetUrl();
+  const railBtn = document.getElementById('railOpenSheetBtn');
+  const settingsBtn = document.getElementById('settingsOpenSheetBtn');
+  const titleEl = document.getElementById('settingsSheetTitle');
+  const idCodeEl = document.getElementById('settingsSheetIdCode');
+
+  if (railBtn) {
+    if (sheetUrl) {
+      railBtn.href = sheetUrl;
+      railBtn.target = '_blank';
+      railBtn.rel = 'noopener noreferrer';
+      railBtn.textContent = config.spreadsheetTitle
+        ? `📊 Buka ${config.spreadsheetTitle} ↗`
+        : '📊 Buka Google Sheets ↗';
+    } else {
+      railBtn.href = '#settings';
+      railBtn.removeAttribute('target');
+      railBtn.removeAttribute('rel');
+      railBtn.textContent = '🔗 Hubungkan Google Sheets';
+    }
+  }
+
+  if (settingsBtn) {
+    if (sheetUrl) {
+      settingsBtn.href = sheetUrl;
+      settingsBtn.style.display = 'inline-flex';
+    } else {
+      settingsBtn.style.display = 'none';
+    }
+  }
+
+  if (titleEl) {
+    titleEl.textContent = config.spreadsheetTitle
+      ? `Database Google Sheets: ${config.spreadsheetTitle}`
+      : 'Database Google Sheets Pribadi (100% Privasi Milikmu)';
+  }
+
+  if (idCodeEl) {
+    if (config.spreadsheetId) {
+      idCodeEl.textContent = `Terhubung (ID: ${config.spreadsheetId})`;
+    } else if (config.gasUrl) {
+      idCodeEl.textContent = 'URL Apps Script tersimpan — Klik Tarik/Kirim Data untuk verifikasi';
+    } else {
+      idCodeEl.textContent = 'Mode Lokal Perangkat — Hubungkan Google Sheets milikmu di bawah';
+    }
+  }
+}
+
 function renderAll() {
   renderMonthSelectors();
   updateHeaderForView();
@@ -1377,6 +1512,7 @@ function renderAll() {
   const goalData = computeGoalBalances();
 
   renderSidebarAndBadges(metrics, goalData);
+  renderSheetConnectionMeta();
   renderCockpit(metrics, goalData);
   renderInstallmentsView(metrics);
   renderTransactionsView(metrics);
@@ -1729,7 +1865,9 @@ function exportCurrentMonthCsv() {
 async function initApp() {
   // Theme init
   let savedTheme = 'dark';
-  try { savedTheme = localStorage.getItem(STORAGE_THEME_KEY) || 'dark'; } catch (_) {}
+  try {
+    savedTheme = localStorage.getItem(STORAGE_THEME_KEY) || localStorage.getItem(LEGACY_THEME_KEY) || 'dark';
+  } catch (_) {}
   applyTheme(savedTheme);
 
   const toggleTheme = () => {
@@ -1740,10 +1878,27 @@ async function initApp() {
   document.getElementById('mobileThemeBtn').addEventListener('click', toggleTheme);
   document.getElementById('mobileSettingsBtn').addEventListener('click', () => switchView('settings'));
 
+  const railSheetBtn = document.getElementById('railOpenSheetBtn');
+  if (railSheetBtn) {
+    railSheetBtn.addEventListener('click', (e) => {
+      if (!getEffectiveSheetUrl()) {
+        e.preventDefault();
+        switchView('settings');
+        showToast('Hubungkan Google Sheets milikmu dalam 1 menit di halaman ini.');
+      }
+    });
+  }
+
   // Populate Apps Script settings & preview
   document.getElementById('gasUrlInput').value = config.gasUrl || '';
   document.getElementById('gasPinInput').value = config.gasPin || '';
-  document.getElementById('gasCodePreviewBox').textContent = EMBEDDED_GAS_CODE;
+  const sheetUrlInp = document.getElementById('sheetUrlInput');
+  if (sheetUrlInp) sheetUrlInp.value = getEffectiveSheetUrl();
+  document.getElementById('gasCodePreviewBox').textContent = buildEmbeddedGasCode(config.gasPin || '');
+
+  document.getElementById('gasPinInput').addEventListener('input', (e) => {
+    document.getElementById('gasCodePreviewBox').textContent = buildEmbeddedGasCode(e.target.value.trim());
+  });
 
   // Navigation clicks
   document.querySelectorAll('.nav-item[data-view], .mob-nav-btn[data-view]').forEach(btn => {
@@ -1785,20 +1940,37 @@ async function initApp() {
   document.getElementById('btnPushSheets').addEventListener('click', () => pushToSheets());
 
   document.getElementById('saveGasConfigBtn').addEventListener('click', async () => {
+    const prevGasUrl = config.gasUrl;
     config.gasUrl = document.getElementById('gasUrlInput').value.trim();
     config.gasPin = document.getElementById('gasPinInput').value.trim();
+    const enteredSheetUrl = sheetUrlInp ? sheetUrlInp.value.trim() : '';
+    config.sheetUrl = enteredSheetUrl;
+    const parsedId = parseSpreadsheetIdFromUrl(enteredSheetUrl);
+    if (parsedId) {
+      config.spreadsheetId = parsedId;
+    } else if (!config.gasUrl && !enteredSheetUrl) {
+      config.spreadsheetId = '';
+      config.spreadsheetTitle = '';
+    } else if (config.gasUrl !== prevGasUrl && !enteredSheetUrl) {
+      config.spreadsheetId = '';
+      config.spreadsheetTitle = '';
+    }
+    document.getElementById('gasCodePreviewBox').textContent = buildEmbeddedGasCode(config.gasPin);
     saveConfig();
+    renderSheetConnectionMeta();
     if (config.gasUrl) {
       await pullFromSheets();
     } else {
+      setSyncStatus('offline', 'Mode Lokal Perangkat');
       showToast('Konfigurasi disimpan.');
       renderAll();
     }
   });
 
   document.getElementById('copyGasCodeBtn').addEventListener('click', async () => {
+    const activeCode = buildEmbeddedGasCode(document.getElementById('gasPinInput').value.trim());
     try {
-      await navigator.clipboard.writeText(EMBEDDED_GAS_CODE);
+      await navigator.clipboard.writeText(activeCode);
       showToast('📋 Kode Code.gs disalin! Tempelkan di Extensions → Apps Script.');
     } catch (_) {
       showToast('Silakan blok & salin kode dari kotak di bawah.');

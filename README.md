@@ -1,6 +1,6 @@
-# FinOS Pribadi — Web App & PWA Keuangan Bulanan + Manajemen Cicilan
+# FinOS — Smart Financial Cockpit, Wealth Tracker & Manajemen Cicilan (Web App & PWA)
 
-Aplikasi Web & **PWA (Progressive Web App)** bergaya *Smart Cockpit* (terinspirasi **Copilot Money / FinOS**) untuk mencatat laporan pembayaran pribadi setiap bulan di **PC** maupun **HP**, terhubung langsung ke database Google Sheets **`Data Base Report Daily`**.
+Aplikasi Web & **PWA (Progressive Web App)** bergaya *Smart Financial Cockpit* untuk mencatat keuangan bulanan, pos aset masa depan, dan manajemen cicilan di **PC** maupun **HP**, dengan arsitektur **Bring-Your-Own-Google-Sheet (100% Privasi di Google Drive Pengguna Sendiri)**.
 
 ## Fitur Utama
 
@@ -16,37 +16,34 @@ Aplikasi Web & **PWA (Progressive Web App)** bergaya *Smart Cockpit* (terinspira
 3. **Pos Masa Depan (Dana Ketenangan, Investasi & Tabungan)**
    - Kalkulator *Emergency Runway* (berapa bulan biaya hidup yang sanggup ditutup oleh Dana Ketenangan saat ini).
    - Setor cepat dan pantau persentase target masing-masing instrumen.
-4. **Database Google Sheets (`Data Base Report Daily`)**
+4. **Database Google Sheets Pribadi (Multi-User / Bring-Your-Own-Sheet)**
+   - Setiap pengguna menghubungkan Google Sheets miliknya sendiri — tanpa server pihak ketiga, 100% privasi di Google Drive masing-masing.
    - Terstruktur otomatis menjadi 4 tab: `Transaksi`, `Cicilan`, `PosDana`, dan `Ringkasan_Bulanan` (lengkap dengan rumus otomatis di dalam Google Sheets).
-5. **Siap Pasang di HP & PC (PWA) + Hosting Gratis GitHub Pages**
+5. **Siap Pasang di HP & PC (PWA)**
    - Mendukung *Install App / Add to Home Screen* di Android, iPhone (Safari), dan Chrome/Edge Desktop.
    - Dilengkapi *Offline-First Storage* agar tetap bisa mencatat transaksi saat sinyal lemah.
 
 ---
 
-## Cara Hosting Gratis di GitHub Pages
+## Cara Pengguna Menghubungkan Google Sheets Pribadinya (Hanya 1 Menit)
 
-Repository ini sudah dilengkapi workflow otomatis `.github/workflows/deploy.yml` dan aset statis murni tanpa proses build rumit:
-
-1. Buat repository baru di GitHub (misalnya `finos-pribadi`).
-2. Push atau upload isi folder ini ke branch `main`:
-   ```bash
-   git remote add origin https://github.com/<USERNAME_KAMU>/finos-pribadi.git
-   git push -u origin main
-   ```
-3. Buka repository di GitHub → **Settings** → **Pages**.
-4. Pada bagian **Build and deployment → Source**, pilih **GitHub Actions** (atau **Deploy from a branch → `main` / `/ (root)`**).
-5. Dalam ±1 menit aplikasi langsung aktif di `https://<USERNAME_KAMU>.github.io/finos-pribadi/`.
+1. Buka aplikasi **FinOS** → masuk ke menu **Sheets & PWA**.
+2. Klik **➕ Buat Google Sheets Baru** (atau buka Google Sheets kosong milikmu di `https://sheets.new`).
+3. Di Google Sheets tersebut, klik menu **Extensions (Ekstensi) → Apps Script**.
+4. Kembali ke FinOS, klik tombol **📋 Salin Kode Code.gs**, tempelkan ke editor Apps Script menggantikan kode bawaan, lalu tekan `Ctrl+S`.
+5. Klik **Deploy → New deployment** → pilih tipe **Web app**:
+   - **Execute as**: `Me` (Saya)
+   - **Who has access**: `Anyone` (Siapa saja)
+6. Klik **Deploy**, salin **Web app URL** (`https://script.google.com/macros/s/.../exec`), tempelkan ke kolom URL di menu **Sheets & PWA** FinOS, lalu klik **Simpan & Tes Koneksi**.
 
 ---
 
-## Cara Menghubungkan GitHub Pages ke Google Sheets (`Data Base Report Daily`)
+## Panduan Custom Domain / URL Brand Komersial
 
-1. Buka Google Sheets **Data Base Report Daily**:
-   `https://docs.google.com/spreadsheets/d/1eO21wgE6tVb2tz7oScfSp_7IdxKjlBmNEHtg9rTa5sU/edit`
-2. Klik menu **Extensions (Ekstensi) → Apps Script**.
-3. Salin seluruh isi file [`google-apps-script/Code.gs`](./google-apps-script/Code.gs) (atau klik tombol **Salin Kode Code.gs** langsung dari menu **Sheets & PWA** di dalam aplikasi), tempelkan ke Apps Script, lalu tekan `Ctrl+S`.
-4. Klik **Deploy → New deployment** → pilih tipe **Web app**:
-   - **Execute as**: `Me` (Saya)
-   - **Who has access**: `Anyone` (Siapa saja)
-5. Klik **Deploy**, salin **Web app URL** (`https://script.google.com/macros/s/.../exec`), lalu tempelkan ke menu **Sheets & PWA** di aplikasi FinOS pada PC dan HP-mu.
+Aplikasi ini adalah *pure static PWA* tanpa proses build rumit sehingga dapat dipasang dengan URL profesional:
+
+- **Custom Domain di GitHub Pages** (misal `finos.my.id` atau `finos.id`):
+  1. Buka repository GitHub → **Settings → Pages → Custom domain**.
+  2. Masukkan domain Anda (misal `finos.id`), lalu arahkan DNS `CNAME` domain ke `<username>.github.io` (atau `A` record ke IP resmi GitHub Pages) dan aktifkan **Enforce HTTPS**.
+- **Cloudflare Pages / Vercel (Gratis Subdomain Produk)**:
+  - Import repository ini ke **Cloudflare Pages** (`finos.pages.dev`) atau **Vercel** (`finos.vercel.app`) dengan *Framework Preset: Other / Static* dan *Output Directory: `.`*.

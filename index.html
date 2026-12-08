@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>FinOS Pribadi — Laporan Keuangan Bulanan, Aset &amp; Manajemen Cicilan</title>
-  <meta name="description" content="Aplikasi Web &amp; PWA pencatat keuangan pribadi bulanan: pemasukan, pengeluaran, dana ketenangan, tabungan, investasi, dan manajemen cicilan terhubung ke Google Sheets." />
+  <title>FinOS — Smart Financial Cockpit, Aset &amp; Manajemen Cicilan</title>
+  <meta name="description" content="Aplikasi Web &amp; PWA Smart Financial Cockpit: pencatat keuangan bulanan, dana ketenangan, tabungan, investasi, dan manajemen cicilan terhubung ke Google Sheets milikmu sendiri." />
   <meta name="theme-color" content="#0a1014" id="metaThemeColor" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -26,7 +26,7 @@
     <div class="brand-mark">
       <div class="brand-logo">FO</div>
       <div>
-        <div class="brand-title">FinOS Pribadi</div>
+        <div class="brand-title">FinOS</div>
         <div class="sync-pill" id="mobileSyncBadge">
           <span class="sync-dot" id="mobileSyncDot"></span>
           <span id="mobileSyncText">Google Sheets Ready</span>
@@ -48,10 +48,10 @@
           <div class="brand-mark">
             <div class="brand-logo">FO</div>
             <div>
-              <div class="brand-title">FinOS Pribadi</div>
+              <div class="brand-title">FinOS</div>
               <div class="sync-pill" id="desktopSyncBadge">
                 <span class="sync-dot" id="desktopSyncDot"></span>
-                <span id="desktopSyncText">Sheets Connected</span>
+                <span id="desktopSyncText">Siap Sync Sheets</span>
               </div>
             </div>
           </div>
@@ -101,10 +101,9 @@
       </div>
 
       <div class="rail-bottom">
-        <a href="https://docs.google.com/spreadsheets/d/1eO21wgE6tVb2tz7oScfSp_7IdxKjlBmNEHtg9rTa5sU/edit"
-           target="_blank" rel="noopener noreferrer"
+        <a href="#settings" id="railOpenSheetBtn"
            class="btn btn-secondary btn-sm" style="text-decoration:none; width:100%;">
-          📊 Buka Data Base Report Daily ↗
+          🔗 Hubungkan Google Sheets
         </a>
         <div class="kbd-hint">
           <span>Pintasan PC</span>
@@ -416,17 +415,22 @@
           <!-- Google Sheets Live Connection Card -->
           <div class="card" style="display:flex; flex-direction:column; gap:0.95rem;">
             <div>
-              <span class="badge badge-emerald" id="settingsConnModeBadge">Terhubung</span>
-              <h2 class="card-title" style="margin-top:0.5rem; font-size:1.05rem;">Database Google Sheets: Data Base Report Daily</h2>
-              <p class="card-subtitle">
-                Spreadsheet ID: <code class="num" style="color:var(--text-primary);">1eO21wgE6tVb2tz7oScfSp_7IdxKjlBmNEHtg9rTa5sU</code>
+              <span class="badge badge-sky" id="settingsConnModeBadge">Siap Dihubungkan</span>
+              <h2 class="card-title" id="settingsSheetTitle" style="margin-top:0.5rem; font-size:1.05rem;">Database Google Sheets Pribadi (100% Privasi Milikmu)</h2>
+              <p class="card-subtitle" id="settingsSheetSub">
+                Status Database: <code class="num" id="settingsSheetIdCode" style="color:var(--text-primary);">Mode Lokal Perangkat — Hubungkan Google Sheets milikmu di bawah</code>
               </p>
             </div>
 
             <div style="display:flex; flex-wrap:wrap; gap:0.55rem;">
-              <a href="https://docs.google.com/spreadsheets/d/1eO21wgE6tVb2tz7oScfSp_7IdxKjlBmNEHtg9rTa5sU/edit"
+              <a href="https://sheets.new" id="createNewSheetBtn"
                  target="_blank" rel="noopener noreferrer"
-                 class="btn btn-primary" style="text-decoration:none;">
+                 class="btn btn-secondary" style="text-decoration:none;">
+                ➕ Buat Google Sheets Baru ↗
+              </a>
+              <a href="https://docs.google.com/spreadsheets/u/0/" id="settingsOpenSheetBtn"
+                 target="_blank" rel="noopener noreferrer"
+                 class="btn btn-primary" style="text-decoration:none; display:none;">
                 📊 Buka Google Sheets ↗
               </a>
               <button type="button" id="btnPullSheets" class="btn btn-secondary">
@@ -440,12 +444,18 @@
             <hr style="border:none; border-top:1px solid var(--border-subtle); width:100%; margin:0.2rem 0;" />
 
             <div>
-              <label class="field-label" for="gasUrlInput">URL Web App Google Apps Script (Untuk Hosting GitHub Pages)</label>
+              <label class="field-label" for="gasUrlInput">URL Web App Google Apps Script</label>
               <input type="url" id="gasUrlInput" class="input-control field-full"
                      placeholder="https://script.google.com/macros/s/AKfycb.../exec" />
               <div style="font-size:0.74rem; color:var(--text-muted); margin-top:0.3rem;">
-                Saat di-hosting di GitHub Pages, tempelkan URL Web App dari menu <em>Extensions → Apps Script → Deploy</em> agar PC &amp; HP sinkron otomatis 24 jam.
+                Tempelkan URL Web App dari menu <em>Extensions → Apps Script → Deploy</em> di Google Sheets milikmu agar data tersimpan di Google Drive pribadimu &amp; sinkron antar HP/PC.
               </div>
+            </div>
+
+            <div>
+              <label class="field-label" for="sheetUrlInput">Link Google Sheets Kamu (Opsional — Otomatis Terisi Saat Sync)</label>
+              <input type="url" id="sheetUrlInput" class="input-control field-full"
+                     placeholder="https://docs.google.com/spreadsheets/d/.../edit" />
             </div>
 
             <div class="form-row-2">
@@ -497,15 +507,15 @@
           <div class="card-header">
             <div>
               <h2 class="card-title">Kode Konektor Google Apps Script (Code.gs)</h2>
-              <p class="card-subtitle">Sudah dikonfigurasi khusus untuk spreadsheet <strong>Data Base Report Daily</strong> milikmu</p>
+              <p class="card-subtitle">Otomatis membentuk tab <strong>Transaksi</strong>, <strong>Cicilan</strong>, <strong>PosDana</strong> &amp; <strong>Ringkasan_Bulanan</strong> di Google Sheets mana pun milikmu</p>
             </div>
             <button type="button" id="copyGasCodeBtn" class="btn btn-primary btn-sm">📋 Salin Kode Code.gs</button>
           </div>
           <ol style="margin:0 0 0.85rem 1.15rem; padding:0; font-size:0.8rem; color:var(--text-secondary); line-height:1.65;">
-            <li>Buka Google Sheets <strong>Data Base Report Daily</strong>, lalu klik menu <strong>Extensions (Ekstensi) → Apps Script</strong>.</li>
-            <li>Klik tombol <strong>Salin Kode Code.gs</strong> di kanan atas, tempelkan menggantikan seluruh isi editor Apps Script, lalu simpan (<code>Ctrl+S</code>).</li>
+            <li>Buat Google Sheets kosong baru (klik <strong>➕ Buat Google Sheets Baru</strong> di atas), lalu klik menu <strong>Extensions (Ekstensi) → Apps Script</strong>.</li>
+            <li>Klik tombol <strong>📋 Salin Kode Code.gs</strong> di kanan atas, tempelkan menggantikan seluruh isi editor Apps Script, lalu simpan (<code>Ctrl+S</code>).</li>
             <li>Klik <strong>Deploy → New deployment</strong>, pilih tipe <strong>Web app</strong>, atur <em>Execute as: Me</em> dan <em>Who has access: Anyone</em>, lalu klik <strong>Deploy</strong>.</li>
-            <li>Salin <strong>Web app URL</strong> yang muncul, lalu tempelkan ke kolom URL di atas. Selesai — HP &amp; PC akan selalu sinkron!</li>
+            <li>Salin <strong>Web app URL</strong> yang muncul, lalu tempelkan ke kolom URL di atas &amp; klik <strong>Simpan &amp; Tes Koneksi</strong>. Selesai!</li>
           </ol>
           <pre class="code-box" id="gasCodePreviewBox">Memuat kode Code.gs...</pre>
         </div>

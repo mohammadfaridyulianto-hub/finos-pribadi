@@ -1,4 +1,4 @@
-const CACHE_NAME = 'finos-pribadi-v1';
+const CACHE_NAME = 'finos-app-v2';
 const APP_SHELL = [
   './',
   './index.html',

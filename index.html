@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>FinOS Pribadi — Laporan Keuangan Bulanan, Aset &amp; Manajemen Cicilan</title>
+  <meta name="description" content="Aplikasi Web &amp; PWA pencatat keuangan pribadi bulanan: pemasukan, pengeluaran, dana ketenangan, tabungan, investasi, dan manajemen cicilan terhubung ke Google Sheets." />
+  <meta name="theme-color" content="#0a1014" id="metaThemeColor" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FinOS" />
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./assets/styles.css" />
+</head>
+<body>
+  <!-- MOBILE STICKY TOPBAR (HP & PWA) -->
+  <header class="mobile-topbar">
+    <div class="brand-mark">
+      <div class="brand-logo">FO</div>
+      <div>
+        <div class="brand-title">FinOS Pribadi</div>
+        <div class="sync-pill" id="mobileSyncBadge">
+          <span class="sync-dot" id="mobileSyncDot"></span>
+          <span id="mobileSyncText">Google Sheets Ready</span>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex; align-items:center; gap:0.45rem;">
+      <select id="mobileMonthSelect" class="select-control" aria-label="Pilih Bulan Laporan" style="padding:0.4rem 0.55rem; font-size:0.77rem;"></select>
+      <button id="mobileThemeBtn" class="icon-btn" type="button" aria-label="Ganti Tema Gelap atau Terang" title="Ganti Tema">☀️</button>
+      <button id="mobileSettingsBtn" class="icon-btn" type="button" aria-label="Pengaturan &amp; Google Sheets" title="Koneksi Google Sheets">⚙️</button>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <!-- DESKTOP LEFT COMMAND RAIL -->
+    <aside class="app-rail" aria-label="Navigasi Utama">
+      <div class="rail-top">
+        <div class="brand-row">
+          <div class="brand-mark">
+            <div class="brand-logo">FO</div>
+            <div>
+              <div class="brand-title">FinOS Pribadi</div>
+              <div class="sync-pill" id="desktopSyncBadge">
+                <span class="sync-dot" id="desktopSyncDot"></span>
+                <span id="desktopSyncText">Sheets Connected</span>
+              </div>
+            </div>
+          </div>
+          <button id="desktopThemeBtn" class="icon-btn" type="button" aria-label="Ganti Tema Gelap atau Terang" title="Ganti Mode Gelap / Terang">☀️</button>
+        </div>
+
+        <nav class="rail-nav" role="navigation">
+          <button type="button" class="nav-item active" data-view="cockpit" id="navBtnCockpit">
+            <span class="nav-item-left"><span>⚡</span><span>Cockpit Bulanan</span></span>
+            <span class="nav-badge num" id="navBadgeMonth">Des '26</span>
+          </button>
+
+          <button type="button" class="nav-item" data-view="installments" id="navBtnInstallments">
+            <span class="nav-item-left"><span>🗓️</span><span>Manajemen Cicilan</span></span>
+            <span class="nav-badge warn num" id="navBadgeInstallments">0/0</span>
+          </button>
+
+          <button type="button" class="nav-item" data-view="transactions" id="navBtnTransactions">
+            <span class="nav-item-left"><span>📒</span><span>Buku Transaksi</span></span>
+            <span class="nav-badge num" id="navBadgeTxCount">0</span>
+          </button>
+
+          <button type="button" class="nav-item" data-view="goals" id="navBtnGoals">
+            <span class="nav-item-left"><span>🛡️</span><span>Pos Masa Depan</span></span>
+            <span class="nav-badge num" id="navBadgeGoalsPct">0%</span>
+          </button>
+
+          <button type="button" class="nav-item" data-view="settings" id="navBtnSettings">
+            <span class="nav-item-left"><span>🔗</span><span>Sheets &amp; PWA</span></span>
+            <span class="nav-badge" id="navBadgeSyncMode">Live</span>
+          </button>
+        </nav>
+
+        <!-- Financial Health Score Summary -->
+        <div class="rail-score-card">
+          <div class="rail-score-head">
+            <span>Skor Kesehatan Keuangan</span>
+            <span class="score-chip num" id="railHealthScore">0 / 100</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="railHealthBar" style="width:0%; background:var(--emerald);"></div>
+          </div>
+          <p class="rail-score-desc" id="railHealthDesc">
+            Menghitung rasio tabungan, investasi, dana ketenangan, dan beban cicilan...
+          </p>
+        </div>
+      </div>
+
+      <div class="rail-bottom">
+        <a href="https://docs.google.com/spreadsheets/d/1eO21wgE6tVb2tz7oScfSp_7IdxKjlBmNEHtg9rTa5sU/edit"
+           target="_blank" rel="noopener noreferrer"
+           class="btn btn-secondary btn-sm" style="text-decoration:none; width:100%;">
+          📊 Buka Data Base Report Daily ↗
+        </a>
+        <div class="kbd-hint">
+          <span>Pintasan PC</span>
+          <span><kbd class="kbd">N</kbd> Transaksi • <kbd class="kbd">C</kbd> Cicilan</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN WORKSPACE -->
+    <main class="app-main">
+      <!-- TOP BAR -->
+      <div class="top-cockpit-bar">
+        <div>
+          <div class="page-eyebrow" id="pageEyebrow">LAPORAN KEUANGAN BULANAN</div>
+          <h1 class="page-heading" id="pageHeading">Cockpit Desember 2026</h1>
+        </div>
+
+        <div class="top-actions">
+          <select id="desktopMonthSelect" class="select-control" aria-label="Pilih Bulan Laporan"></select>
+          <button type="button" id="syncNowTopBtn" class="btn btn-secondary" title="Sinkronkan dengan Google Sheets">
+            🔄 Sync Sheets
+          </button>
+          <button type="button" id="quickAddCicilanTopBtn" class="btn btn-amber">
+            + Cicilan
+          </button>
+          <button type="button" id="quickAddTxTopBtn" class="btn btn-primary">
+            + Catat Transaksi
+          </button>
+        </div>
+      </div>
+
+      <!-- ==================================================================
+           VIEW 1: COCKPIT BULANAN (OVERVIEW)
+           ================================================================== -->
+      <section id="view-cockpit" class="view-section active" aria-label="Cockpit Bulanan">
+        <!-- 4 Executive KPIs -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">
+              <span>Total Pemasukan</span>
+              <span class="badge badge-emerald" id="kpiIncomeCount">0 masuk</span>
+            </div>
+            <div class="kpi-value num" id="kpiIncomeVal" style="color:var(--emerald);">Rp 0</div>
+            <div class="kpi-foot" id="kpiIncomeFoot">Seluruh pemasukan bulan aktif</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">
+              <span>Hidup &amp; Cicilan</span>
+              <span class="badge badge-coral" id="kpiOutPct">0%</span>
+            </div>
+            <div class="kpi-value num" id="kpiOutVal">Rp 0</div>
+            <div class="kpi-foot num" id="kpiOutFoot">Hidup Rp 0 • Cicilan Rp 0</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">
+              <span>Alokasi Masa Depan</span>
+              <span class="badge badge-cyan" id="kpiFuturePct">0%</span>
+            </div>
+            <div class="kpi-value num" id="kpiFutureVal" style="color:var(--cyan);">Rp 0</div>
+            <div class="kpi-foot">Ketenangan + Investasi + Tabungan</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">
+              <span>Sisa Cashflow Aman</span>
+              <span class="badge badge-neutral" id="kpiDailySafeBadge">Aman</span>
+            </div>
+            <div class="kpi-value num" id="kpiBalanceVal">Rp 0</div>
+            <div class="kpi-foot num" id="kpiBalanceFoot">Sisa anggaran belum terpakai</div>
+          </div>
+        </div>
+
+        <!-- Main Charts Row: Smart Burn-Rate Curve + 5-Bucket Donut -->
+        <div class="cockpit-grid-main">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Radar Laju Pengeluaran (Smart Burn-Rate)</h2>
+                <p class="card-subtitle">Akumulasi pengeluaran hidup &amp; cicilan harian vs garis batas aman</p>
+              </div>
+              <span class="badge badge-emerald" id="burnRateStatusBadge">Terkendali</span>
+            </div>
+            <div id="burnRateChartBox" style="width:100%;"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">5 Ember Alokasi Bulanan</h2>
+                <p class="card-subtitle">Proporsi terhadap pemasukan bulan aktif</p>
+              </div>
+            </div>
+            <div class="ring-wrap" id="fiveBucketRingBox"></div>
+          </div>
+        </div>
+
+        <!-- 4 Dedicated Pos Mini-Trackers -->
+        <div class="cockpit-buckets-strip" id="cockpitMiniTrackers"></div>
+
+        <!-- Split Bottom: Upcoming Installments Alert + Recent Transactions -->
+        <div class="cockpit-grid-main">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Status Cicilan Bulan Ini</h2>
+                <p class="card-subtitle">Pantau jatuh tempo &amp; bayar dalam 1 klik</p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="gotoInstallmentsBtn">Kelola Cicilan →</button>
+            </div>
+            <div id="cockpitInstallmentPreview" class="tx-list-compact"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Aktivitas Transaksi Terbaru</h2>
+                <p class="card-subtitle">Catatan terakhir pada bulan terpilih</p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="gotoTransactionsBtn">Semua →</button>
+            </div>
+            <div id="cockpitRecentTxList" class="tx-list-compact"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================================================================
+           VIEW 2: MANAJEMEN CICILAN (DEDICATED INSTALLMENT SUITE)
+           ================================================================== -->
+      <section id="view-installments" class="view-section" aria-label="Manajemen Cicilan">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">
+              <span>Komitmen Cicilan / Bln</span>
+              <span class="badge badge-amber" id="instActiveCountBadge">0 aktif</span>
+            </div>
+            <div class="kpi-value num" id="instMonthlyTotalVal">Rp 0</div>
+            <div class="kpi-foot num" id="instMonthlySubFoot">Terbayar Rp 0 bulan ini</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">
+              <span>Rasio Beban Cicilan</span>
+              <span class="badge badge-emerald" id="instDtiStatusBadge">Aman</span>
+            </div>
+            <div class="kpi-value num" id="instDtiPctVal">0%</div>
+            <div class="kpi-foot">Batas sehat maksimal 30% pemasukan</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">
+              <span>Total Sisa Kewajiban</span>
+              <span class="badge badge-neutral num" id="instOverallPaidPct">0% lunas</span>
+            </div>
+            <div class="kpi-value num" id="instRemainingTotalVal" style="color:var(--amber);">Rp 0</div>
+            <div class="kpi-foot" id="instRemainingSubFoot">Akumulasi sisa seluruh kontrak</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">
+              <span>Target Bebas Cicilan</span>
+              <span class="badge badge-cyan">Estimasi</span>
+            </div>
+            <div class="kpi-value" id="instDebtFreeDateVal" style="font-size:1.15rem;">Bebas Cicilan</div>
+            <div class="kpi-foot num" id="instDebtFreeSubFoot">0 bulan tersisa</div>
+          </div>
+        </div>
+
+        <!-- Filter & Action Strip -->
+        <div class="debt-banner">
+          <div class="filter-group">
+            <select id="instFilterStatus" class="select-control" aria-label="Filter Status Cicilan">
+              <option value="all">Semua Kontrak Cicilan</option>
+              <option value="unpaid">Belum Dibayar Bulan Ini</option>
+              <option value="paid">Sudah Dibayar Bulan Ini</option>
+              <option value="completed">Kontrak Lunas 100%</option>
+            </select>
+            <select id="instFilterCategory" class="select-control" aria-label="Filter Jenis Cicilan">
+              <option value="all">Semua Jenis</option>
+              <option value="Kendaraan">Kendaraan</option>
+              <option value="KPR / Properti">KPR / Properti</option>
+              <option value="Gadget & Elektronik">Gadget &amp; Elektronik</option>
+              <option value="Kartu Kredit">Kartu Kredit</option>
+              <option value="Paylater">Paylater</option>
+              <option value="Pinjaman Pribadi">Pinjaman Pribadi</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+
+          <button type="button" id="openAddInstallmentBtn" class="btn btn-primary">
+            + Tambah Kontrak Cicilan Baru
+          </button>
+        </div>
+
+        <!-- Installment Cards List -->
+        <div id="installmentCardsContainer" class="installment-list"></div>
+
+        <!-- Smart Payoff Strategy Advisor -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Rekomendasi Strategi Pelunasan Cicilan</h2>
+              <p class="card-subtitle">Saran otomatis jika kamu punya dana lebih atau bonus bulan ini</p>
+            </div>
+          </div>
+          <div class="advisor-grid" id="installmentAdvisorGrid"></div>
+        </div>
+      </section>
+
+      <!-- ==================================================================
+           VIEW 3: BUKU TRANSAKSI (FULL LEDGER)
+           ================================================================== -->
+      <section id="view-transactions" class="view-section" aria-label="Buku Transaksi">
+        <div class="card">
+          <div class="filter-bar">
+            <div class="filter-group">
+              <select id="txFilterType" class="select-control" aria-label="Filter Pos Transaksi">
+                <option value="all">Semua Pos (6 Tipe)</option>
+                <option value="income">Pemasukan</option>
+                <option value="expense">Pengeluaran Hidup</option>
+                <option value="installment">Pembayaran Cicilan</option>
+                <option value="emergency">Dana Ketenangan</option>
+                <option value="saving">Tabungan Tujuan</option>
+                <option value="investment">Investasi</option>
+              </select>
+
+              <select id="txFilterWallet" class="select-control" aria-label="Filter Dompet">
+                <option value="all">Semua Dompet/Rekening</option>
+              </select>
+
+              <input type="search" id="txSearchInput" class="input-control" placeholder="Cari kategori atau catatan..." aria-label="Cari Transaksi" />
+            </div>
+
+            <div class="filter-group">
+              <button type="button" id="exportMonthCsvBtn" class="btn btn-secondary btn-sm">
+                ⬇️ Export CSV Bulan Ini
+              </button>
+              <button type="button" id="addTxFromLedgerBtn" class="btn btn-primary btn-sm">
+                + Tambah Transaksi
+              </button>
+            </div>
+          </div>
+
+          <div class="tx-table-wrap">
+            <table class="tx-table">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Pos</th>
+                  <th>Kategori &amp; Catatan</th>
+                  <th>Dompet</th>
+                  <th style="text-align:right;">Nominal</th>
+                  <th style="text-align:right;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="txLedgerTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================================================================
+           VIEW 4: POS MASA DEPAN (DANA KETENANGAN, INVESTASI, TABUNGAN)
+           ================================================================== -->
+      <section id="view-goals" class="view-section" aria-label="Pos Masa Depan">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label"><span>Total Aset Masa Depan</span><span class="badge badge-emerald">Akumulasi</span></div>
+            <div class="kpi-value num" id="goalsTotalWealthVal" style="color:var(--emerald);">Rp 0</div>
+            <div class="kpi-foot">Ketenangan + Investasi + Tabungan</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label"><span>Dana Ketenangan</span><span class="badge badge-cyan" id="goalsEmergencyRunwayBadge">0 bln</span></div>
+            <div class="kpi-value num" id="goalsEmergencyTotalVal">Rp 0</div>
+            <div class="kpi-foot" id="goalsEmergencyFoot">Cadangan hidup darurat</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label"><span>Portofolio Investasi</span><span class="badge badge-emerald">Produktif</span></div>
+            <div class="kpi-value num" id="goalsInvestmentTotalVal">Rp 0</div>
+            <div class="kpi-foot">Reksadana, SBN, Emas, Saham</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label"><span>Tabungan (Sinking Fund)</span><span class="badge badge-sky">Tujuan</span></div>
+            <div class="kpi-value num" id="goalsSavingTotalVal">Rp 0</div>
+            <div class="kpi-foot">Kebutuhan terencana menengah</div>
+          </div>
+        </div>
+
+        <div class="debt-banner">
+          <div>
+            <div style="font-weight:700; font-size:0.9rem;">Pos Dana Ketenangan, Tabungan &amp; Investasi</div>
+            <div style="font-size:0.78rem; color:var(--text-secondary);">Setiap setoran ke pos ini otomatis menambah saldo berjalan dan tersimpan di sheet <strong>PosDana</strong> &amp; <strong>Transaksi</strong>.</div>
+          </div>
+          <button type="button" id="openAddGoalBtn" class="btn btn-primary">+ Tambah Pos Tujuan Baru</button>
+        </div>
+
+        <div id="goalsCardsGrid" class="goals-grid"></div>
+      </section>
+
+      <!-- ==================================================================
+           VIEW 5: KONEKSI GOOGLE SHEETS & PWA (SETTINGS)
+           ================================================================== -->
+      <section id="view-settings" class="view-section" aria-label="Pengaturan Google Sheets dan PWA">
+        <div class="cockpit-grid-main">
+          <!-- Google Sheets Live Connection Card -->
+          <div class="card" style="display:flex; flex-direction:column; gap:0.95rem;">
+            <div>
+              <span class="badge badge-emerald" id="settingsConnModeBadge">Terhubung</span>
+              <h2 class="card-title" style="margin-top:0.5rem; font-size:1.05rem;">Database Google Sheets: Data Base Report Daily</h2>
+              <p class="card-subtitle">
+                Spreadsheet ID: <code class="num" style="color:var(--text-primary);">1eO21wgE6tVb2tz7oScfSp_7IdxKjlBmNEHtg9rTa5sU</code>
+              </p>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:0.55rem;">
+              <a href="https://docs.google.com/spreadsheets/d/1eO21wgE6tVb2tz7oScfSp_7IdxKjlBmNEHtg9rTa5sU/edit"
+                 target="_blank" rel="noopener noreferrer"
+                 class="btn btn-primary" style="text-decoration:none;">
+                📊 Buka Google Sheets ↗
+              </a>
+              <button type="button" id="btnPullSheets" class="btn btn-secondary">
+                ⬇️ Tarik Data dari Sheets
+              </button>
+              <button type="button" id="btnPushSheets" class="btn btn-secondary">
+                ⬆️ Kirim Data ke Sheets
+              </button>
+            </div>
+
+            <hr style="border:none; border-top:1px solid var(--border-subtle); width:100%; margin:0.2rem 0;" />
+
+            <div>
+              <label class="field-label" for="gasUrlInput">URL Web App Google Apps Script (Untuk Hosting GitHub Pages)</label>
+              <input type="url" id="gasUrlInput" class="input-control field-full"
+                     placeholder="https://script.google.com/macros/s/AKfycb.../exec" />
+              <div style="font-size:0.74rem; color:var(--text-muted); margin-top:0.3rem;">
+                Saat di-hosting di GitHub Pages, tempelkan URL Web App dari menu <em>Extensions → Apps Script → Deploy</em> agar PC &amp; HP sinkron otomatis 24 jam.
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div>
+                <label class="field-label" for="gasPinInput">PIN Akses Opsional</label>
+                <input type="password" id="gasPinInput" class="input-control field-full" placeholder="Kosongkan jika tanpa PIN" />
+              </div>
+              <div style="display:flex; align-items:flex-end; gap:0.5rem;">
+                <button type="button" id="saveGasConfigBtn" class="btn btn-primary field-full">Simpan &amp; Tes Koneksi</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- PWA Installation & Data Backup -->
+          <div class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:1rem;">
+            <div style="display:flex; flex-direction:column; gap:0.75rem;">
+              <h2 class="card-title" style="font-size:1.05rem;">Pasang Sebagai Aplikasi (PC &amp; HP)</h2>
+              <p class="card-subtitle">
+                FinOS sudah dilengkapi teknologi <strong>PWA (Progressive Web App)</strong> sehingga bisa dipasang ke layar utama HP Android, iPhone, maupun Desktop tanpa Play Store / App Store.
+              </p>
+
+              <div style="background:var(--bg-elevated); border:1px solid var(--border-subtle); border-radius:12px; padding:0.85rem; font-size:0.79rem; color:var(--text-secondary); line-height:1.55;">
+                <div><strong>• Android / Chrome PC:</strong> Klik tombol <em>Install Aplikasi</em> di bawah atau menu titik tiga browser → <em>Install app / Tambahkan ke Layar Utama</em>.</div>
+                <div style="margin-top:0.35rem;"><strong>• iPhone (Safari):</strong> Ketuk ikon <em>Share</em> (kotak panah atas) → pilih <em>Add to Home Screen (Tambah ke Layar Utama)</em>.</div>
+              </div>
+
+              <button type="button" id="installPwaBtn" class="btn btn-primary" style="width:fit-content;">
+                📲 Install Aplikasi FinOS
+              </button>
+            </div>
+
+            <div style="border-top:1px solid var(--border-subtle); padding-top:0.9rem; display:flex; flex-direction:column; gap:0.6rem;">
+              <div style="font-size:0.82rem; font-weight:700;">Cadangan &amp; Reset Data</div>
+              <div style="display:flex; flex-wrap:wrap; gap:0.5rem;">
+                <button type="button" id="exportJsonBtn" class="btn btn-secondary btn-sm">💾 Backup JSON</button>
+                <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                  📂 Restore JSON
+                  <input type="file" id="importJsonInput" accept="application/json" style="display:none;" />
+                </label>
+                <button type="button" id="clearToZeroBtn" class="btn btn-danger-ghost btn-sm">🧹 Mulai dari Nol (Hapus Contoh)</button>
+                <button type="button" id="restoreSampleBtn" class="btn btn-secondary btn-sm">↺ Muat Contoh Awal</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1-Click Copy Apps Script Code.gs -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Kode Konektor Google Apps Script (Code.gs)</h2>
+              <p class="card-subtitle">Sudah dikonfigurasi khusus untuk spreadsheet <strong>Data Base Report Daily</strong> milikmu</p>
+            </div>
+            <button type="button" id="copyGasCodeBtn" class="btn btn-primary btn-sm">📋 Salin Kode Code.gs</button>
+          </div>
+          <ol style="margin:0 0 0.85rem 1.15rem; padding:0; font-size:0.8rem; color:var(--text-secondary); line-height:1.65;">
+            <li>Buka Google Sheets <strong>Data Base Report Daily</strong>, lalu klik menu <strong>Extensions (Ekstensi) → Apps Script</strong>.</li>
+            <li>Klik tombol <strong>Salin Kode Code.gs</strong> di kanan atas, tempelkan menggantikan seluruh isi editor Apps Script, lalu simpan (<code>Ctrl+S</code>).</li>
+            <li>Klik <strong>Deploy → New deployment</strong>, pilih tipe <strong>Web app</strong>, atur <em>Execute as: Me</em> dan <em>Who has access: Anyone</em>, lalu klik <strong>Deploy</strong>.</li>
+            <li>Salin <strong>Web app URL</strong> yang muncul, lalu tempelkan ke kolom URL di atas. Selesai — HP &amp; PC akan selalu sinkron!</li>
+          </ol>
+          <pre class="code-box" id="gasCodePreviewBox">Memuat kode Code.gs...</pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MOBILE BOTTOM PWA TAB BAR -->
+  <nav class="mobile-bottom-nav" aria-label="Navigasi Bawah HP">
+    <button type="button" class="mob-nav-btn active" data-view="cockpit">
+      <span style="font-size:1.05rem;">⚡</span>
+      <span>Cockpit</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-view="installments">
+      <span style="font-size:1.05rem;">🗓️</span>
+      <span>Cicilan</span>
+    </button>
+    <button type="button" class="mob-fab-btn" id="mobileFabAddTx" aria-label="Catat Transaksi Cepat">+</button>
+    <button type="button" class="mob-nav-btn" data-view="transactions">
+      <span style="font-size:1.05rem;">📒</span>
+      <span>Transaksi</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-view="goals">
+      <span style="font-size:1.05rem;">🛡️</span>
+      <span>Pos Dana</span>
+    </button>
+  </nav>
+
+  <!-- ========================================================================
+       MODAL 1: CATAT / EDIT TRANSAKSI CEPAT
+       ======================================================================== -->
+  <div class="modal-overlay" id="txModalOverlay" role="dialog" aria-modal="true" aria-labelledby="txModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 class="modal-title" id="txModalTitle">Catat Transaksi Baru</h3>
+        <button type="button" class="icon-btn" id="closeTxModalBtn" aria-label="Tutup">✕</button>
+      </div>
+
+      <form id="txForm" class="form-grid">
+        <input type="hidden" id="txEditId" value="" />
+        <input type="hidden" id="txRefId" value="" />
+
+        <div>
+          <span class="field-label">Pilih Pos Keuangan</span>
+          <div class="type-chip-grid" id="txTypeChipGroup">
+            <button type="button" class="type-chip selected" data-type="expense">🛒 Hidup</button>
+            <button type="button" class="type-chip" data-type="income">💰 Pemasukan</button>
+            <button type="button" class="type-chip" data-type="installment">🗓️ Cicilan</button>
+            <button type="button" class="type-chip" data-type="emergency">🛡️ Ketenangan</button>
+            <button type="button" class="type-chip" data-type="investment">📈 Investasi</button>
+            <button type="button" class="type-chip" data-type="saving">🎯 Tabungan</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label" for="txAmountInput">Nominal (Rp)</label>
+          <input type="number" id="txAmountInput" class="input-control field-full num" min="100" step="any" required placeholder="Contoh: 150000" style="font-size:1.1rem; font-weight:700;" />
+          <div class="quick-amount-chips">
+            <button type="button" class="amt-chip num" data-add="25000">+25rb</button>
+            <button type="button" class="amt-chip num" data-add="50000">+50rb</button>
+            <button type="button" class="amt-chip num" data-add="100000">+100rb</button>
+            <button type="button" class="amt-chip num" data-add="500000">+500rb</button>
+            <button type="button" class="amt-chip num" data-add="1000000">+1jt</button>
+            <button type="button" class="amt-chip" data-clear="1">Reset</button>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label class="field-label" for="txDateInput">Tanggal</label>
+            <input type="date" id="txDateInput" class="input-control field-full num" required />
+          </div>
+          <div>
+            <label class="field-label" for="txWalletInput">Dompet / Rekening</label>
+            <input type="text" id="txWalletInput" list="walletSuggestions" class="input-control field-full" required value="BCA Utama" />
+            <datalist id="walletSuggestions">
+              <option value="BCA Utama"></option>
+              <option value="Mandiri"></option>
+              <option value="Seabank"></option>
+              <option value="Kantong Jago"></option>
+              <option value="Bibit"></option>
+              <option value="GoPay / OVO"></option>
+              <option value="Tunai"></option>
+            </datalist>
+          </div>
+        </div>
+
+        <div id="txLinkedPosWrap" style="display:none;">
+          <label class="field-label" for="txLinkedSelect" id="txLinkedLabel">Hubungkan ke Pos / Kontrak</label>
+          <select id="txLinkedSelect" class="select-control field-full"></select>
+        </div>
+
+        <div>
+          <label class="field-label" for="txCategoryInput">Kategori</label>
+          <input type="text" id="txCategoryInput" list="categorySuggestions" class="input-control field-full" required placeholder="Contoh: Makan &amp; Transport, Gaji, Reksadana..." />
+          <datalist id="categorySuggestions"></datalist>
+        </div>
+
+        <div>
+          <label class="field-label" for="txNoteInput">Catatan (Opsional)</label>
+          <input type="text" id="txNoteInput" class="input-control field-full" placeholder="Keterangan singkat transaksi..." />
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:0.55rem; padding-top:0.35rem;">
+          <button type="button" class="btn btn-secondary" id="cancelTxModalBtn">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Transaksi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL 2: TAMBAH / EDIT KONTRAK CICILAN (DEDICATED INSTALLMENT MODAL)
+       ======================================================================== -->
+  <div class="modal-overlay" id="instModalOverlay" role="dialog" aria-modal="true" aria-labelledby="instModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 class="modal-title" id="instModalTitle">Tambah Kontrak Cicilan Baru</h3>
+        <button type="button" class="icon-btn" id="closeInstModalBtn" aria-label="Tutup">✕</button>
+      </div>
+
+      <form id="instForm" class="form-grid">
+        <input type="hidden" id="instEditId" value="" />
+
+        <div>
+          <label class="field-label" for="instNameInput">Nama Cicilan</label>
+          <input type="text" id="instNameInput" class="input-control field-full" required placeholder="Contoh: Cicilan Motor, KPR Rumah, iPhone 0%..." />
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label class="field-label" for="instCategorySelect">Jenis Cicilan</label>
+            <select id="instCategorySelect" class="select-control field-full">
+              <option value="Kendaraan">Kendaraan</option>
+              <option value="KPR / Properti">KPR / Properti</option>
+              <option value="Gadget & Elektronik">Gadget &amp; Elektronik</option>
+              <option value="Kartu Kredit">Kartu Kredit</option>
+              <option value="Paylater">Paylater</option>
+              <option value="Pinjaman Pribadi">Pinjaman Pribadi</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="instProviderInput">Lembaga / Bank / Aplikasi</label>
+            <input type="text" id="instProviderInput" class="input-control field-full" placeholder="Contoh: BCA Finance, Mandiri, Kredivo" />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label class="field-label" for="instMonthlyInput">Tagihan Cicilan per Bulan (Rp)</label>
+            <input type="number" id="instMonthlyInput" class="input-control field-full num" min="1000" step="any" required placeholder="Contoh: 1350000" />
+          </div>
+          <div>
+            <label class="field-label" for="instDueDayInput">Tanggal Jatuh Tempo (1–31)</label>
+            <input type="number" id="instDueDayInput" class="input-control field-full num" min="1" max="31" required value="5" />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label class="field-label" for="instTotalTenorInput">Total Tenor (Bulan)</label>
+            <input type="number" id="instTotalTenorInput" class="input-control field-full num" min="1" max="360" required value="12" />
+            <div class="quick-amount-chips">
+              <button type="button" class="amt-chip inst-tenor-chip num" data-tenor="3">3x</button>
+              <button type="button" class="amt-chip inst-tenor-chip num" data-tenor="6">6x</button>
+              <button type="button" class="amt-chip inst-tenor-chip num" data-tenor="12">12x</button>
+              <button type="button" class="amt-chip inst-tenor-chip num" data-tenor="24">24x</button>
+              <button type="button" class="amt-chip inst-tenor-chip num" data-tenor="36">36x</button>
+              <button type="button" class="amt-chip inst-tenor-chip num" data-tenor="60">60x</button>
+            </div>
+          </div>
+          <div>
+            <label class="field-label" for="instPaidTenorInput">Sudah Dibayar Berapa Bulan?</label>
+            <input type="number" id="instPaidTenorInput" class="input-control field-full num" min="0" max="360" required value="0" />
+            <div style="font-size:0.71rem; color:var(--text-muted); margin-top:0.3rem;">
+              Isi <code>0</code> jika cicilan baru, atau jumlah bulan yang sudah terbayar sebelumnya.
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label class="field-label" for="instPrincipalInput">Total Nilai Kontrak (Opsional)</label>
+            <input type="number" id="instPrincipalInput" class="input-control field-full num" min="0" step="any" placeholder="Otomatis: Cicilan × Tenor" />
+          </div>
+          <div>
+            <label class="field-label" for="instWalletInput">Dompet Pembayaran Default</label>
+            <input type="text" id="instWalletInput" list="walletSuggestions" class="input-control field-full" value="BCA Utama" />
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label" for="instNoteInput">Catatan Kontrak (Opsional)</label>
+          <input type="text" id="instNoteInput" class="input-control field-full" placeholder="Contoh: Auto-debit rekening utama, bunga 0%, dsb." />
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:0.55rem; padding-top:0.35rem;">
+          <button type="button" class="btn btn-secondary" id="cancelInstModalBtn">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Kontrak Cicilan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL 3: TAMBAH / EDIT POS DANA MASA DEPAN (KETENANGAN / INVESTASI / TABUNGAN)
+       ======================================================================== -->
+  <div class="modal-overlay" id="goalModalOverlay" role="dialog" aria-modal="true" aria-labelledby="goalModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 class="modal-title" id="goalModalTitle">Tambah Pos Dana Masa Depan</h3>
+        <button type="button" class="icon-btn" id="closeGoalModalBtn" aria-label="Tutup">✕</button>
+      </div>
+
+      <form id="goalForm" class="form-grid">
+        <input type="hidden" id="goalEditId" value="" />
+
+        <div class="form-row-2">
+          <div>
+            <label class="field-label" for="goalTypeSelect">Jenis Ember / Pos</label>
+            <select id="goalTypeSelect" class="select-control field-full">
+              <option value="emergency">🛡️ Dana Ketenangan (Darurat)</option>
+              <option value="investment">📈 Investasi</option>
+              <option value="saving">🎯 Tabungan Tujuan (Sinking Fund)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="goalPrioritySelect">Prioritas</label>
+            <select id="goalPrioritySelect" class="select-control field-full">
+              <option value="Utama">Utama</option>
+              <option value="Tinggi">Tinggi</option>
+              <option value="Normal">Normal</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label" for="goalNameInput">Nama Pos / Tujuan</label>
+          <input type="text" id="goalNameInput" class="input-control field-full" required placeholder="Contoh: Dana Ketenangan 6 Bulan, Reksadana SBN, Tabungan Umroh/Liburan" />
+        </div>
+
+        <div>
+          <label class="field-label" for="goalInstrumentInput">Instrumen / Tempat Penyimpanan</label>
+          <input type="text" id="goalInstrumentInput" class="input-control field-full" placeholder="Contoh: Seabank, Bibit RDPU, Emas Pegadaian, Kantong Jago" />
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label class="field-label" for="goalInitialInput">Saldo Awal Saat Ini (Rp)</label>
+            <input type="number" id="goalInitialInput" class="input-control field-full num" min="0" step="any" required value="0" />
+          </div>
+          <div>
+            <label class="field-label" for="goalTargetInput">Target Dana (Rp)</label>
+            <input type="number" id="goalTargetInput" class="input-control field-full num" min="10000" step="any" required placeholder="Contoh: 36000000" />
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label" for="goalNoteInput">Catatan Strategi</label>
+          <input type="text" id="goalNoteInput" class="input-control field-full" placeholder="Contoh: Jangan disentuh selain kondisi darurat..." />
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:0.55rem; padding-top:0.35rem;">
+          <button type="button" class="btn btn-secondary" id="cancelGoalModalBtn">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Pos Dana</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script type="module" src="./assets/app.js"></script>
+</body>
+</html>
